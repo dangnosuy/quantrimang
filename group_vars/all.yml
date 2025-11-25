@@ -1,0 +1,10 @@
+---
+# Biến cho Thử thách #3 (DB)
+db_user: webapp_user
+db_password: "MatKhauSieuManhCuaBan" # Đổi mật khẩu này!
+
+# Biến cho Thử thách #7 (Web)
+# Đây là "magic variable" của Ansible:
+# Nó tự tìm host ĐẦU TIÊN trong nhóm [dbservers]
+# và lấy địa chỉ IP của nó.
+db_server_ip: "{{ hostvars[groups['dbservers'][0]]['ansible_default_ipv4']['address'] }}"

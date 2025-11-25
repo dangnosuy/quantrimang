@@ -1,0 +1,35 @@
+---
+- name: (COMMON) Update apt cache and install base packages
+  ansible.builtin.apt:
+    name:
+      - ufw
+      - fail2ban
+    state: present
+    update_cache: yes
+
+# ----- THỬ THÁCH #2: FIREWALL -----
+# Rất quan trọng: Phải Allow SSH TRƯỚC KHI Enable UFW
+- name: (COMMON) Deny all incoming traffic by default
+  community.general.ufw:
+    default: deny
+    direction: incoming
+
+- name: (COMMON) Allow SSH traffic
+  community.general.ufw:
+    rule: allow
+    port: '22'
+    proto: tcp
+  
+- name: (COMMON) Enable UFW
+  community.general.ufw:
+    state: enabled
+
+# ----- THỬ THÁCH #1: BẢO MẬT SSH -----
+- name: (COMMON) Harden SSH configuration
+  ansible.builtin.template:
+    src: sshd_config.j2
+    dest: /etc/ssh/sshd_config
+    owner: root
+    group: root
+    mode: '0644'
+  notify: Restart sshd # Đây là cách gọi handler

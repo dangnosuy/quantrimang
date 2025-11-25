@@ -1,0 +1,68 @@
+---
+- name: (DB) Install MySQL and Python driver
+  ansible.builtin.apt:
+    name:
+      - mysql-server      # Dịch vụ MySQL
+      - python3-pymysql   # Thư viện Python cho Ansible
+    state: present
+    update_cache: yes
+
+- name: (DB) Start and enable MySQL service
+  ansible.builtin.service:
+    name: mysql
+    state: started
+    enabled: yes
+
+# ----- THÊM TASK MỚI NÀY VÀO -----
+- name: (DB) Get debian-sys-maint password from remote host
+  ansible.builtin.shell: "awk -F ' = ' '/^password/ {print $2; exit}' /etc/mysql/debian.cnf"
+  register: db_sys_maint_pass
+  changed_when: false
+  no_log: true # Rất quan trọng: Không in mật khẩu ra màn hình
+
+# ----- THỬ THÁCH #5 (Nâng cao): Cấu hình MySQL lắng nghe kết nối
+# Mặc định MySQL chỉ nghe 127.0.0.1, phải sửa để máy Web có thể vào
+- name: (DB) Configure MySQL to listen on all interfaces
+  ansible.builtin.lineinfile:
+    path: /etc/mysql/mysql.conf.d/mysqld.cnf
+    regexp: '^bind-address\s*=\s*127\.0\.0\.1'
+    line: 'bind-address = 0.0.0.0'
+  notify: Restart mysql # Gọi handler
+
+# ----- THỬ THÁCH #3: TẠO CSDL -----
+- name: (DB) Create database
+  community.mysql.mysql_db:
+    name: webapp_db
+    state: present
+    login_user: debian-sys-maint                 # <-- SỬA USER
+    login_password: "{{ db_sys_maint_pass.stdout }}"
+    # Lấy mật khẩu root từ file hệ thống (cách an toàn trên Ubuntu)
+#    login_password: "{{ lookup('file', '/etc/mysql/debian.cnf').split('password = ')[2].split('\n')[0] }}"
+
+# ----- THỬ THÁCH #5 (tiếp): Tạo User và Giới hạn Kết nối
+# Với MySQL, chúng ta gán quyền và giới hạn IP trong CÙNG MỘT TASK
+# (Không cần pg_hba.conf)
+- name: (DB) Create database user and grant privileges
+  community.mysql.mysql_user:
+    name: "{{ db_user }}"
+    password: "{{ db_password }}"
+    # Gán quyền ALL trên db 'webapp_db'
+    priv: "webapp_db.*:ALL"
+    # Đây là Thử thách #5: Chỉ cho phép user này kết nối TỪ IP của web server
+    host: "{{ item }}"
+    state: present
+    login_user: debian-sys-maint                 # <-- SỬA USER
+    login_password: "{{ db_sys_maint_pass.stdout }}"
+ #   login_password: "{{ lookup('file', '/etc/mysql/debian.cnf').split('password = ')[2].split('\n')[0] }}"
+  no_log: true
+  # Lặp qua tất cả IP trong nhóm [webservers]
+  loop: "{{ groups['webservers'] | map('extract', hostvars, 'ansible_default_ipv4') | map(attribute='address') | list }}"
+
+# ----- THỬ THÁCH #4: FIREWALL CHO DB -----
+- name: (DB) Allow MySQL traffic from Webservers
+  community.general.ufw:
+    rule: allow
+    port: '3306' # <-- Port mặc định của MySQL
+    proto: tcp
+    src: "{{ item }}"
+  loop: "{{ groups['webservers'] }}"

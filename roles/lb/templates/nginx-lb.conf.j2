@@ -1,0 +1,22 @@
+# Định nghĩa nhóm các Web Server
+upstream my_web_app {
+    least_conn; # Chiến lược cân bằng tải: Chọn server ít kết nối nhất
+
+    # Tự động lặp qua TẤT CẢ server trong nhóm [webservers]
+    {% for host in groups['webservers'] %}
+    server {{ hostvars[host]['ansible_default_ipv4']['address'] }}:80;
+    {% endfor %}
+}
+
+server {
+    listen 80 default_server;
+    server_name _;
+
+    location / {
+        # Chuyển tất cả request đến nhóm "my_web_app"
+        proxy_pass http://my_web_app;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    }
+}

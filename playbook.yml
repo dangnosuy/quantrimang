@@ -1,0 +1,25 @@
+---
+- name: 1. Cau hinh Bao mat Chung
+  hosts: all
+  become: yes
+  roles:
+    - common
+
+- name: 2. Cau hinh May chu Database
+  hosts: dbservers
+  become: yes
+  roles:
+    - db
+
+- name: 3. Cau hinh May chu Web
+  hosts: webservers
+  become: yes
+  roles:
+    - web
+
+# ----- THÊM PLAY NÀY VÀO CUỐI -----
+- name: 4. Cau hinh Load Balancer
+  hosts: loadbalancer
+  become: yes
+  roles:
+    - lb

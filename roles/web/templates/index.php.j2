@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html>
+<head><title>Test Kết Nối DB (MySQL)</title></head>
+<body>
+    <h1>Đang thử kết nối tới Database MySQL...</h1>
+    <?php
+    // Các biến này được tiêm từ Ansible (group_vars)
+    $host = "{{ db_server_ip }}";
+    $port = "3306"; // Port MySQL
+    $dbname = "webapp_db";
+    $user = "{{ db_user }}";
+    $pass = "{{ db_password }}";
+    
+    // Tắt báo lỗi để hiển thị thông báo tùy chỉnh
+    error_reporting(0);
+    ini_set('display_errors', 0);
+
+    try {
+        // Dùng 'new mysqli' thay vì 'pg_connect'
+        $conn = new mysqli($host, $user, $pass, $dbname, (int)$port);
+        
+        if ($conn->connect_error) {
+            echo "<h2 style='color:red;'>LỖI KẾT NỐI DATABASE!</h2>";
+            echo "<p>Không thể kết nối tới $host. (Lỗi MySQL: " . htmlspecialchars($conn->connect_error) . ")</p>";
+            echo "<p>Kiểm tra firewall (port 3306) và 'bind-address' trên máy DB.</p>";
+        } else {
+            echo "<h2 style='color:green;'>KẾT NỐI DATABASE THÀNH CÔNG!</h2>";
+            echo "<p>Đã kết nối thành công tới database $dbname với user $user qua MySQL.</p>";
+            $conn->close();
+        }
+    } catch (Exception $e) {
+        echo "<h2 style='color:red;'>LỖI KẾT NỐI DATABASE!</h2>";
+        echo "<p>Lỗi PHP: " . htmlspecialchars($e->getMessage()) . "</p>";
+    }
+    ?>
+</body>
+</html>

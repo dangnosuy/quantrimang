@@ -1,0 +1,31 @@
+---
+- name: (WEB) Install Nginx and PHP
+  ansible.builtin.apt:
+    name:
+      - nginx
+      - php-fpm
+      - php-mysql # Rất quan trọng: Gói PHP để kết nối PostgreSQL
+    state: present
+    update_cache: yes
+
+# ----- THỬ THÁCH #6: FIREWALL CHO WEB -----
+- name: (WEB) Allow HTTP traffic
+  community.general.ufw:
+    rule: allow
+    port: '80'
+    proto: tcp
+
+# ----- THỬ THÁCH #7: DEPLOY APP -----
+- name: (WEB) Deploy Nginx configuration
+  ansible.builtin.template:
+    src: web.conf.j2
+    dest: /etc/nginx/sites-available/default
+  notify: Restart nginx
+
+- name: (WEB) Deploy PHP test page
+  ansible.builtin.template:
+    src: index.php.j2
+    dest: /var/www/html/index.php
+    owner: www-data
+    group: www-data
+    mode: '0644'
